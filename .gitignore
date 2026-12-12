@@ -36,6 +36,7 @@ Thumbs.db
 
 # Directories for generated output (leading '/' ignores only at root)
 /log/
+slurm/logs/
 /plots/
 /checkpoints/
 /studies/

@@ -5,7 +5,18 @@ import h5py
 import numpy as np
 import torch
 
-from ML.modules.models import FNOnet
+try:
+    from ML.modules.metrics import (
+        TRAINING_PARAMETER_ENVELOPE,
+        check_surrogate_validity,
+    )
+    from ML.modules.models import FNOnet
+except ModuleNotFoundError:
+    from src.ML.modules.metrics import (
+        TRAINING_PARAMETER_ENVELOPE,
+        check_surrogate_validity,
+    )
+    from src.ML.modules.models import FNOnet
 
 DEVICE = torch.device("cpu")
 
@@ -70,30 +81,62 @@ class ModelHandler:
         model_key = model_dir.name
         dataset_suffix = model_key[-1]
         dataset_name = DATASET_MAPPING.get(dataset_suffix)
-        if dataset_name:
-            dat_path = (
-                model_dir.parent.parent.parent.parent
-                / "data"
-                / f"train_val_{dataset_name}.hdf5"
-            )
-            if dat_path.exists():
-                with h5py.File(dat_path, "r") as h5f:
-                    if "statistics" in h5f:
-                        stats = h5f["statistics"]
-                        config["stats"] = {}
-                        import math
+        data_dir = model_dir.parent.parent.parent.parent / "data"
 
-                        for k in stats.attrs:
-                            val = float(stats.attrs[k])
-                            if math.isnan(val) or math.isinf(val):
-                                config["stats"][k] = None
-                            else:
-                                config["stats"][k] = val
-                        print(
-                            f"  [INFO] Loaded {len(config['stats'])} stats for {model_key} from {dataset_name}"
-                        )
+        # Fail loudly instead of silently guessing normalization stats across datasets.
+        if "stats" in config and isinstance(config["stats"], dict):
+            config.setdefault("stats_source", "model_config.json")
+        else:
+            stats_dataset = config.get("stats_dataset")
+            if not stats_dataset:
+                raise ValueError(
+                    f"Model '{model_key}' must declare either embedded 'stats' or "
+                    f"'stats_dataset' in {config_path} (no silent fallback)."
+                )
+            dat_path = data_dir / stats_dataset
+            if not dat_path.exists():
+                raise FileNotFoundError(
+                    f"Declared stats_dataset '{stats_dataset}' for model '{model_key}' "
+                    f"not found at '{dat_path}'."
+                )
+            with h5py.File(dat_path, "r") as h5f:
+                if "statistics" not in h5f:
+                    raise ValueError(
+                        f"No 'statistics' group found in '{dat_path}' for model '{model_key}'."
+                    )
+                stats = h5f["statistics"]
+                config["stats"] = {}
+                import math
+
+                for k in stats.attrs:
+                    val = float(stats.attrs[k])
+                    if math.isnan(val) or math.isinf(val):
+                        config["stats"][k] = None
                     else:
-                        print(f"  [WARN] No statistics group found in {dat_path}")
+                        config["stats"][k] = val
+                config["stats_source"] = dat_path.name
+                print(
+                    f"  [INFO] Loaded {len(config['stats'])} stats for {model_key} from {dat_path.name}"
+                )
+
+        if "recommended_datasets" not in config:
+            if config.get("stats_dataset"):
+                config["recommended_datasets"] = [config["stats_dataset"]]
+            elif dataset_name:
+                config["recommended_datasets"] = [
+                    f"test_{dataset_name}.hdf5",
+                    f"train_val_{dataset_name}.hdf5",
+                ]
+
+        # Keep UI scalar slider bounds aligned with the physical training envelope
+        for scalar_cfg in config.get("input_scalars", []):
+            name = scalar_cfg.get("name")
+            if name in TRAINING_PARAMETER_ENVELOPE:
+                low, high = TRAINING_PARAMETER_ENVELOPE[name]
+                scalar_cfg["min"] = low
+                scalar_cfg["max"] = high
+                default_val = scalar_cfg.get("default", low)
+                scalar_cfg["default"] = min(max(default_val, low), high)
 
         model_hparams = config.get("model_hparams", {})
         model = FNOnet(
@@ -127,18 +170,21 @@ class ModelHandler:
         model = self._models[model_key]
         config = self._configs[model_key]
 
-        # 1. Preprocess
+        # 1. Preprocess (keep raw scalars for validity-envelope verification)
+        raw_scalars = list(api_input.get("scalar_features", []))
         model_inputs = self._preprocess_input(api_input, config)
 
         # 2. Infer
         with torch.no_grad():
             raw_predictions = model(model_inputs)
 
-        # 3. Postprocess
-        return self._postprocess_output(raw_predictions, config)
+        # 3. Postprocess & V&V validity check
+        results = self._postprocess_output(raw_predictions, config, model_key)
+        results["validity"] = self._assess_validity(raw_scalars, results, config)
+        return results
 
     def _preprocess_input(self, api_input: dict, config: dict):
-        scalar_values = api_input.get("scalar_features", [])
+        scalar_values = list(api_input.get("scalar_features", []))
         if len(scalar_values) != len(config["input_scalars"]):
             raise ValueError(
                 f"Expected {len(config['input_scalars'])} scalar features, but got {len(scalar_values)}."
@@ -192,11 +238,11 @@ class ModelHandler:
         scalar_tensors_batched = [s.unsqueeze(0) for s in scalar_tensors]
         return (field_tensors, scalar_tensors_batched)
 
-    def _postprocess_output(self, raw_predictions, config: dict):
+    def _postprocess_output(self, raw_predictions, config: dict, model_key: str = ""):
         field_preds, scalar_preds = raw_predictions
         results = {"error": None}
 
-        denormalize = True
+        denormalize = DENORMALIZE_OUTPUT.get(model_key, True)
 
         if field_preds is not None:
             field_preds_squeezed = field_preds.squeeze(0).cpu().numpy()
@@ -247,3 +293,30 @@ class ModelHandler:
             ).tolist()
 
         return results
+
+    def _assess_validity(
+        self, raw_scalars: list[float], results: dict, config: dict
+    ) -> dict:
+        """Delegate surrogate validity checking to `ML.modules.metrics.check_surrogate_validity`."""
+        scalar_names = [s.get("name") for s in config.get("input_scalars", [])]
+        raw_scalar_map = dict(zip(scalar_names, raw_scalars, strict=False))
+
+        flat_fields = results.get("field_predictions_flat") or {}
+        shape = results.get("field_predictions_shape")
+        h_t = u_t = v_t = None
+        dx = dy = None
+
+        if shape and len(shape) == 3 and "H" in flat_fields:
+            _, ny, nx = shape
+            h_t = torch.tensor(flat_fields["H"], dtype=torch.float32).view(ny, nx)
+            if "U" in flat_fields and "V" in flat_fields:
+                u_t = torch.tensor(flat_fields["U"], dtype=torch.float32).view(ny, nx)
+                v_t = torch.tensor(flat_fields["V"], dtype=torch.float32).view(ny, nx)
+                channel_length = float(config.get("channel_length", 12.0))
+                channel_width = float(config.get("channel_width", 0.3))
+                dx = channel_length / max(nx - 1, 1)
+                dy = channel_width / max(ny - 1, 1)
+
+        return check_surrogate_validity(
+            raw_scalar_map, h=h_t, u=u_t, v=v_t, dx=dx, dy=dy
+        )

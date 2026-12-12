@@ -1,0 +1,33 @@
+# Version control & local environments
+.git/
+.github/
+.venv/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Large data, checkpoints, studies, logs, and drafts
+data/
+checkpoints/
+studies/
+log/
+docs/
+img/
+wandb/
+*.db
+*.db-journal
+*.hdf5
+*.pth
+*.pt
+*.slf
+*.cas
+*.lis
+*.zip
+*.log
+*.pdf
+email_draft_*.txt
+guidelines.txt
+comment_guidelines.md
+test_suite_review.md

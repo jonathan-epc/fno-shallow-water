@@ -14,6 +14,7 @@ pytestmark = pytest.mark.smoke
 @pytest.mark.parametrize(
     "module_name",
     [
+        "ML.cli",
         "ML.scripts.run_trial_repeat",
         "ML.scripts.measure_ml_times",
         "ML.scripts.generate_plots",

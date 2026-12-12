@@ -20,6 +20,7 @@ The surrogate model demonstrates strong predictive performance on inverse proble
 
 ## Table of Contents
 
+- [Verification & Validation (V&V)](#verification--validation-vv)
 - [Project Overview](#project-overview)
 - [Physical & Mathematical Formulation](#physical--mathematical-formulation)
   - [Governing Equations](#governing-equations)
@@ -37,6 +38,34 @@ The surrogate model demonstrates strong predictive performance on inverse proble
 - [Pre-trained Checkpoints](#pre-trained-checkpoints)
 - [Citation](#citation)
 - [License](#license)
+
+## Verification & Validation (V&V)
+
+This repository treats the FNO surrogate as an engineering approximation bounded by explicit verification checks and a defined operational envelope:
+
+### 1. Ground-Truth Solver Verification (TELEMAC-2D)
+* **Steady-State Mass Balance:** Every TELEMAC-2D simulation log is automatically parsed by [`src/telemac/modules/log_parser.py`](src/telemac/modules/log_parser.py). Only runs satisfying strict boundary flux conservation ($|\text{flux}_{\text{in}} + \text{flux}_{\text{out}}| < 10^{-3}\,\text{m}^3/\text{s}$) and clean completion (`MY WORK IS DONE` / `CORRECT END OF RUN`) are admitted as `BALANCED`.
+* **Stall & Failure Quarantine:** Simulations with collapsing time steps ($\Delta t < 10^{-4}\,\text{s}$), crashes, or flux imbalance are hot-started/retried and quarantined if unresolved so non-converged CFD states never enter the training HDF5 datasets.
+* **Hydraulic Regime Coverage:** Parameter generation enforces balanced Mild ($M1$–$M3$, subcritical) and Steep ($S1$–$S3$, supercritical) Gradually Varied Flow (GVF) regimes with a 5% safety margin around critical depth $y_c$ and normal depth $y_n$.
+
+### 2. Surrogate Physics Checks & Mesh Resolution
+* **Mass-Conservation Diagnostics:** [`compute_mass_balance_metrics`](src/ML/modules/metrics.py) evaluates local steady-state continuity residuals ($\partial(hu)/\partial x + \partial(hv)/\partial y$), cross-sectional discharge consistency $Q(x) = \int_0^W h u\,dy$ (`discharge_cv`), relative discharge error against $Q_0$, and negative-depth node fraction alongside standard regression metrics (MAE, RMSE, $R^2$, SMAPE).
+* **Physics-Informed Training:** [`PhysicsInformedLoss`](src/ML/modules/loss.py) optionally couples data loss with dimensional or dimensionless Saint-Venant continuity and momentum residuals balanced via ReLoBRaLo.
+* **Mesh Resolution:** Baseline models were trained on $11 \times 401$ ($4{,}411$ nodes) grids, with a $32 \times 401$ ($12{,}832$ nodes) high-resolution study configured in `config.yml` to assess transverse velocity ($v$) sensitivity to cross-channel refinement.
+
+### 3. When to Fall Back to TELEMAC-2D
+
+Surrogate predictions should only be trusted inside the sampled physical regime and when basic conservation checks hold. [`check_surrogate_validity`](src/ML/modules/metrics.py) codifies these checks for offline evaluation (and is also surfaced in the optional visualization prototype). Fall back to the full TELEMAC-2D solver whenever any of the following hold:
+
+| Condition | Validity Envelope / Threshold | Rationale |
+| :--- | :--- | :--- |
+| **Dimensional inputs** | $H_0 \in [0.1, 0.3]\,\text{m}$, $Q_0 \in [0.005, 0.02]\,\text{m}^3/\text{s}$, $n \in [0.01, 0.2]$, $S_0 \in [3\times 10^{-6}, 0.1]$ | Out-of-distribution hydraulic boundary conditions |
+| **Dimensionless numbers** | $Fr \in [0.01, 1.0]$, $Re \in [100, 75{,}000]$, $Ar \in [1, 40]$, $Hr \in [0.001, 15]$, $M \in [0.01, 30]$ | Outside LHS training support |
+| **Mass conservation drift** | Cross-sectional discharge $\text{CV}(Q(x)) > 0.10$ | Surrogate violates steady-state discharge conservation |
+| **Non-physical depth** | $> 1\%$ nodes with $h < 0$ | Wetting/drying or unphysical extrapolation |
+| **Flow regime / physics** | Unsteady transients, moving hydraulic jumps, or wet/dry fronts | Surrogate is trained strictly on steady-state wet-channel flows |
+
+---
 
 ## Project Overview
 
@@ -116,22 +145,25 @@ Three distinct topographic complexity classes are investigated:
 
 ```
 ├── config.yml           # Central configuration file for all data, training, and optuna runs
+├── Dockerfile           # Reproducible container image for the `fno-sw` CLI and pipeline
 ├── environment.yml      # Conda environment specification
-├── pyproject.toml       # Python package configuration and linting/tooling settings
+├── pyproject.toml       # Python package metadata, dependencies, CLI entrypoint (`fno-sw`), Ruff & Pytest
 ├── data/                # Processed HDF5 simulation datasets
 ├── img/                 # Figures, benchmark comparisons, and documentation assets
 ├── src/
 │   ├── common/          # Utilities (structured logger, reproducibility seeders)
 │   ├── ML/              # Machine Learning pipeline
+│   │   ├── cli.py       # Unified CLI entrypoint (`fno-sw`)
 │   │   ├── core/        # Orchestration (Trainer, Finetuner, Optimizer, ResultsLoader, suite)
-│   │   ├── modules/     # Low-level primitives (FNO models, HDF5 datasets, PDE losses)
+│   │   ├── modules/     # Low-level primitives (FNO models, HDF5 datasets, PDE losses, V&V metrics)
 │   │   └── scripts/     # Executable entry points (train, tune, transfer, plot)
 │   ├── telemac/         # TELEMAC-2D generation and automation
-│   │   ├── modules/     # Mesh builders, boundary/steering file writers
+│   │   ├── modules/     # Mesh builders, boundary/steering file writers, log flux-balance verifier
 │   │   └── geo/         # Base mesh geometries (.slf)
-│   ├── website/         # Lightweight interactive demo application (FastAPI + JS)
+│   ├── website/         # Lightweight interactive visualization prototype for trained models (FastAPI + JS)
 │   └── simulation_data_processor.py # SLF to HDF5 dataset aggregator
-└── tests/               # Unit and integration tests (PyTest)
+├── slurm/               # HPC SLURM job scripts for MPI TELEMAC-2D sweeps, HDF5 processing, and GPU training/tuning
+└── tests/               # Unit, smoke, and integration tests (PyTest)
 ```
 
 ## Installation
@@ -167,7 +199,25 @@ python -m venv .venv
 # On Linux/macOS:
 source .venv/bin/activate
 
-pip install -e .
+# Core ML package + FastAPI web server + dev tools (ruff, pytest)
+pip install -e ".[web,dev]"
+```
+
+### Option 3: Docker
+
+Build a reproducible container for the Python FNO training, evaluation, and visualization stack (`fno-sw` CLI; TELEMAC-2D simulation generation is not included in the image). Uses CPU PyTorch by default; pass `--build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cu124` for GPU:
+
+```bash
+docker build -t fno-shallow-water .
+docker run --rm fno-shallow-water --help
+```
+
+To launch the optional interactive visualization prototype inside the container:
+
+```bash
+docker run --rm -p 8000:8000 \
+  -v "$(pwd)/src/website/models_store:/app/src/website/models_store:ro" \
+  fno-shallow-water serve --host 0.0.0.0 --port 8000
 ```
 
 *(Optional)* If you wish to enable cloud experiment tracking with Weights & Biases:
@@ -180,7 +230,13 @@ export WANDB_API_KEY="your_api_key_here"
 
 ## Workflow and Usage
 
-All pipeline configurations are centrally controlled via **`config.yml`**.
+All pipeline configurations are centrally controlled via **`config.yml`**. After `pip install -e .`, you can invoke tasks either via the unified **`fno-sw` CLI** (`fno-sw --help` → `train`, `tune`, `transfer`, `plot`, `process`, `serve`) or by running the scripts directly:
+
+```bash
+fno-sw train --cases ddb idb --epochs 400 --device cuda
+fno-sw plot --test-data
+fno-sw serve --host 127.0.0.1 --port 8000
+```
 
 ### 1. Data Generation (TELEMAC-2D)
 

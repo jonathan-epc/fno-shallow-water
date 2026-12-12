@@ -1,6 +1,56 @@
 [project]
 name = "tesis_fno_surrogate"
 version = "0.1.0"
+description = "Physics-informed Fourier Neural Operator (FNO) surrogates for 2D shallow water channel flow (direct and inverse problems) trained on TELEMAC-2D simulations."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.24,<2.0",
+    "pandas",
+    "scipy",
+    "scikit-learn",
+    "h5py",
+    "xarray",
+    "torch>=2.0",
+    "optuna",
+    "joblib",
+    "sqlalchemy",
+    "matplotlib",
+    "seaborn",
+    "cmap",
+    "tqdm",
+    "pyyaml",
+    "loguru",
+    "pydantic>=2.0",
+    "configmypy==0.2.0",
+    "GitPython==3.1.43",
+    "wandb==0.18.7",
+    "tensorly==0.9.0",
+    "tensorly-torch==0.5.0",
+    "xarray-selafin",
+    "torcheval",
+    "neuraloperator @ git+https://github.com/NeuralOperator/neuraloperator.git@a9e63cbc859e7c5f01d82c4c1510b801f0211590",
+]
+
+[project.optional-dependencies]
+web = [
+    "fastapi>=0.100",
+    "uvicorn[standard]",
+    "httpx",
+    "python-multipart",
+    "jinja2",
+]
+dev = [
+    "ruff==0.14.9",
+    "black==24.10.0",
+    "pre-commit",
+    "pytest",
+    "pytest-mock",
+]
+
+[project.scripts]
+fno-sw = "ML.cli:main"
 
 [build-system]
 requires = ["setuptools"]

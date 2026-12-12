@@ -123,3 +123,58 @@ pre {
     margin: 0 !important;
     width: auto !important;
 }
+
+.status-note {
+    font-size: 0.85rem;
+    color: #555;
+    margin: 8px 0 0;
+}
+
+.status-note.warn {
+    color: #9a5b00;
+    font-weight: 600;
+}
+
+#validity-banner {
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+}
+
+#validity-banner.valid {
+    background-color: #eafaf1;
+    border: 1px solid #82e0aa;
+    color: #1e8449;
+}
+
+#validity-banner.fallback {
+    background-color: #fef5e7;
+    border: 1px solid #f5b041;
+    color: #935116;
+}
+
+.scalar-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 20px;
+    font-size: 0.92rem;
+}
+
+.scalar-table th,
+.scalar-table td {
+    border: 1px solid #dce1e5;
+    padding: 8px 10px;
+    text-align: right;
+}
+
+.scalar-table th:first-child,
+.scalar-table td:first-child {
+    text-align: left;
+    font-weight: 600;
+}
+
+.scalar-table th {
+    background-color: #f0f4f7;
+    color: #2c3e50;
+}

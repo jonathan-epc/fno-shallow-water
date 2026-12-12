@@ -26,6 +26,7 @@
 
                         <button onclick="loadCaseData()" class="btn-small">Load Case</button>
                     </div>
+                    <p id="dataset-status" class="status-note">Load a matching test case above to populate input fields and ground truth.</p>
                 </div>
 
                 <div id="scalar-inputs-wrapper">
@@ -33,13 +34,7 @@
                     <div id="scalar-inputs-container"></div>
                 </div>
 
-                <div id="field-inputs-wrapper">
-                    <h3>Field Inputs</h3>
-                    <div id="field-inputs-container">
-                        <label id="field-label" for="field_data_flat">Field Data (Loaded from Dataset):</label>
-                        <textarea id="field_data_flat" rows="3" readonly placeholder="Please load a case from the dataset above to populate the field data."></textarea>
-                    </div>
-                </div>
+                <input type="hidden" id="field_data_flat" value="">
             </div>
 
             <button id="predict-button" onclick="sendPredictionRequest()">Predict</button>
@@ -49,6 +44,7 @@
             <h2>Input Fields</h2>
             <div id="input-plot-container"></div>
             <h2>Prediction Results</h2>
+            <div id="validity-banner" class="hidden"></div>
             <div id="loading" class="hidden">Loading...</div>
             <div id="plot-container"></div>
         </div>

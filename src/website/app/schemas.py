@@ -1,6 +1,6 @@
 # src/website/app/schemas.py
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ModelInput(BaseModel):
@@ -13,6 +13,15 @@ class ModelInput(BaseModel):
     field_data_flat: list[float]
 
 
+class ValidityReport(BaseModel):
+    """Surrogate validity-envelope and physics V&V report for a prediction."""
+
+    within_training_envelope: bool = True
+    fallback_recommended: bool = False
+    fallback_reasons: list[str] = Field(default_factory=list)
+    mass_balance: dict[str, float] | None = None
+
+
 class ModelOutput(BaseModel):
     """Defines the structure of the data the API will send back."""
 
@@ -23,5 +32,7 @@ class ModelOutput(BaseModel):
     field_predictions_shape: list[int] | None = None
     # Flattened field data for visualization: {"H": [...], "U": [...]}
     field_predictions_flat: dict[str, list[float]] | None = None
+    # Surrogate V&V and fallback guidance (when to fall back to TELEMAC-2D)
+    validity: ValidityReport | None = None
     # Optional error details
     error: str | None = None
