@@ -56,6 +56,10 @@ fno-sw = "ML.cli:main"
 requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
 
+[tool.setuptools]
+package-dir = {"" = "src"}
+py-modules = ["config", "simulation_data_processor"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
@@ -84,7 +88,7 @@ ignore = ["E501"] # Handled by the formatter
 [tool.ruff.lint.isort]
 # Define the root of our local packages.
 # Combined with the `src` option above, this removes all ambiguity.
-known-first-party = ["ML", "telemac", "common", "modules", "website", "nconfig", "simulation_data_processor"]
+known-first-party = ["ML", "telemac", "common", "modules", "website", "config", "simulation_data_processor"]
 
 [tool.pytest.ini_options]
 # Add the 'src' directory to Python's path so that tests can find the code.

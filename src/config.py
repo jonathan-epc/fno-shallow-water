@@ -1,4 +1,4 @@
-# nconfig.py
+# config.py
 import os
 from contextlib import suppress
 from datetime import datetime
@@ -228,7 +228,7 @@ class Config(BaseModel):
         return self.model_dump()
 
 
-# Get the directory where this nconfig.py file is located. This is our project root.
+# Get the directory where this config.py file is located. This is our project root.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.yml"
 

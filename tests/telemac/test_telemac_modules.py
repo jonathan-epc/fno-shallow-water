@@ -178,7 +178,7 @@ def test_simulation_data_processor_reads_nested_channel_config(tmp_path: Path):
 
 def test_configured_mesh_and_boundary_files_exist():
     """Verify configured base mesh and .cli boundary files exist and match node counts."""
-    from nconfig import PROJECT_ROOT, get_config
+    from config import PROJECT_ROOT, get_config
 
     cfg = get_config()
     telemac_dir = PROJECT_ROOT / cfg.paths.telemac_dir

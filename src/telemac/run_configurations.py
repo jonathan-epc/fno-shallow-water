@@ -1,4 +1,4 @@
-from nconfig import PROJECT_ROOT, get_config
+from config import PROJECT_ROOT, get_config
 
 config = get_config()
 

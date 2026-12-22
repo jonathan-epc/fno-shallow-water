@@ -8,10 +8,10 @@ import torch
 from torch.utils.data import random_split
 
 from common.utils import setup_logger
+from config import Config
 from ML.modules import models as model_zoo
 from ML.modules.data import HDF5Dataset
 from ML.modules.training import cross_validation_procedure
-from nconfig import Config
 
 
 class TrialRepeater:

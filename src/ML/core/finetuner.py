@@ -9,13 +9,13 @@ from torch.cuda import empty_cache
 from torch.utils.data import DataLoader, random_split
 
 from common.utils import setup_logger
+from config import Config
 from ML.core.results import GEOM_NAMES, GEOMETRY_FILES, TRAINED_MODELS_INFO
 from ML.modules import models as model_zoo
 from ML.modules.data import HDF5Dataset
 from ML.modules.loss import PhysicsInformedLoss
 from ML.modules.training import Trainer, cross_validation_procedure
 from ML.modules.utils import seed_worker
-from nconfig import Config
 
 __all__ = [
     "GEOM_NAMES",

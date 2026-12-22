@@ -9,10 +9,10 @@ import torch
 from torch.utils.data import DataLoader, random_split
 
 from common.utils import setup_logger
+from config import Config, get_config
 from ML.modules import models as model_zoo
 from ML.modules.data import HDF5Dataset
 from ML.modules.utils import seed_worker
-from nconfig import Config, get_config
 
 TRAINED_MODELS_INFO = {
     "ddb": {

@@ -3,6 +3,7 @@
 import sys
 
 from common.utils import set_seed, setup_logger
+from config import get_config
 from ML.core.optimizer import HyperparameterOptimizer
 from ML.core.suite import (
     ALL_CASE_KEYS,
@@ -10,7 +11,6 @@ from ML.core.suite import (
     build_suite_parser,
     execute_case_batch,
 )
-from nconfig import get_config
 
 
 def main():

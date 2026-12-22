@@ -3,9 +3,9 @@ from pathlib import Path
 import pytest
 import yaml
 
+from config import Config, get_config
 from ML.core.optimizer import HyperparameterOptimizer
 from ML.core.trainer import ModelTrainer
-from nconfig import Config, get_config
 
 pytestmark = pytest.mark.integration
 
@@ -43,7 +43,7 @@ def override_config(monkeypatch):
     if test_db_path.exists():
         test_db_path.unlink()
 
-    monkeypatch.setattr("nconfig._config", test_config)
+    monkeypatch.setattr("config._config", test_config)
 
     yield test_config
 

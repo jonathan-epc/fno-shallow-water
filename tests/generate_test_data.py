@@ -20,7 +20,7 @@ def create_fake_test_data():
 
     # Define dataset parameters
     num_samples = 10
-    from nconfig import get_config
+    from config import get_config
 
     config = get_config()
     height, width = config.mesh.num_points_y, config.mesh.num_points_x

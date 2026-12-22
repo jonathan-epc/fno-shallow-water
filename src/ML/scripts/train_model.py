@@ -3,6 +3,7 @@
 import sys
 
 from common.utils import set_seed, setup_logger
+from config import get_config
 from ML.core.suite import (
     ALL_CASE_KEYS,
     apply_runtime_overrides,
@@ -10,7 +11,6 @@ from ML.core.suite import (
     execute_case_batch,
 )
 from ML.core.trainer import ModelTrainer
-from nconfig import get_config
 
 
 def main():

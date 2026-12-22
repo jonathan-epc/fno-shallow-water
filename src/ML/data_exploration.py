@@ -9,8 +9,8 @@ import seaborn as sns
 import torch
 from scipy import stats
 
+from config import get_config
 from ML.modules.data import HDF5Dataset
-from nconfig import get_config
 
 
 def load_dataset(config, file_path):

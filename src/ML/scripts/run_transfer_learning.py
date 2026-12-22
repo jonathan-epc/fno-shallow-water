@@ -6,13 +6,13 @@ from pathlib import Path
 import torch
 
 from common.utils import set_seed, setup_logger
+from config import get_config
 from ML.core.finetuner import ModelFineTuner
 from ML.core.results import (
     GEOM_NAMES,
     GEOMETRY_FILES,
     TRAINED_MODELS_INFO,
 )
-from nconfig import get_config
 
 project_root = Path(__file__).resolve().parents[3]
 

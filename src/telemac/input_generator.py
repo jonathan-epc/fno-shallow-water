@@ -17,7 +17,7 @@ try:
 except ModuleNotFoundError:
     from modules.environment_setup import EnvironmentSetup
     from modules.parameter_manager import ParameterManager
-from nconfig import get_config
+from config import get_config
 
 # Configure logger to play nice with tqdm
 logger.remove()

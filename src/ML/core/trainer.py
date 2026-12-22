@@ -8,13 +8,13 @@ import wandb
 from torch.utils.data import DataLoader
 
 from common.utils import setup_logger
+from config import Config
 from ML.core.suite import resolve_test_dataset_path
 from ML.modules import models as model_zoo
 from ML.modules.data import HDF5Dataset
 from ML.modules.loss import PhysicsInformedLoss
 from ML.modules.training import Trainer, cross_validation_procedure
 from ML.modules.utils import seed_worker
-from nconfig import Config
 
 logger = setup_logger()
 

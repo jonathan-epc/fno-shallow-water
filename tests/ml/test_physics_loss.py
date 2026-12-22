@@ -3,9 +3,9 @@ from unittest.mock import patch
 import pytest
 import torch
 
+from config import get_config
 from ML.modules.data import HDF5Dataset
 from ML.modules.loss import PhysicsInformedLoss
-from nconfig import get_config
 
 pytestmark = pytest.mark.unit
 

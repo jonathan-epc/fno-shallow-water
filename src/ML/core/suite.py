@@ -7,8 +7,8 @@ from pathlib import Path
 
 import torch
 
+from config import PROJECT_ROOT, Config
 from ML.core.results import TRAINED_MODELS_INFO
-from nconfig import PROJECT_ROOT, Config
 
 ALL_CASE_KEYS: list[str] = list(TRAINED_MODELS_INFO.keys())
 

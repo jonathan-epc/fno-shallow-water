@@ -4,7 +4,7 @@ from pathlib import Path
 import h5py
 import pytest
 
-from nconfig import get_config
+from config import get_config
 
 
 @pytest.fixture(scope="session", autouse=True)
