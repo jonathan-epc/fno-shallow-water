@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/jonathan-epc/fno-shallow-water/actions/workflows/ci.yml/badge.svg)](https://github.com/jonathan-epc/fno-shallow-water/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![Python: 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org/downloads/release/python-3110/) [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-orange.svg)](https://pytorch.org/) [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
-Data-driven and physics-informed **Fourier Neural Operator (FNO)** surrogates for steady-state 2D open-channel shallow water flow, trained on **TELEMAC-2D** finite-element simulations. The codebase covers both **direct problems** (predicting depth and velocity fields from bed geometry and hydraulic boundary conditions) and **inverse problems** (reconstructing submerged channel bathymetry and Manning's roughness from surface velocities) under dimensional and Froude-scaled dimensionless formulations.
+Data-driven and physics-informed **Fourier Neural Operator (FNO)** surrogates for steady-state 2D open-channel shallow water flow, trained on **TELEMAC-2D** finite-volume (`SAINT-VENANT FV`) simulations. The codebase covers both **direct problems** (predicting depth and velocity fields from bed geometry and hydraulic boundary conditions) and **inverse problems** (reconstructing submerged channel bathymetry and Manning's roughness from surface velocities) under dimensional and Froude-scaled dimensionless formulations.
+
+> **Engineering Summary:** Read the concise 2-page [**Engineering Memo**](docs/engineering_memo.md) (37,446 converged runs, $10^4\text{–}10^6\times$ speedup, test metrics across all 12 cases, physics-loss ablation, and TELEMAC-2D fallback rules) — or download the [**PDF version**](https://github.com/jonathan-epc/fno-shallow-water/releases/latest/download/engineering_memo.pdf).
 
 ---
 
@@ -176,19 +178,36 @@ pip install -e ".[web,dev]"
 
 ### Option 3: Docker
 
-Build a reproducible container for the Python FNO training, evaluation, and visualization stack (`fno-sw` CLI; TELEMAC-2D simulation generation is not included in the image). Uses CPU PyTorch by default; pass `--build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cu124` for GPU:
+Build a reproducible container for the Python FNO training, evaluation, and CLI stack (`fno-sw`; TELEMAC-2D simulation generation is not included in the image). Uses CPU PyTorch and the core SciML stack by default, runs as a non-root user, and supports GPU builds via `--build-arg`:
 
 ```bash
+# Default CPU image (core SciML stack)
 docker build -t fno-shallow-water .
 docker run --rm fno-shallow-water --help
+
+# Optional GPU build (override index URL for your CUDA version)
+docker build \
+  --build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cu124 \
+  -t fno-shallow-water:cuda .
 ```
 
-To launch the optional interactive visualization prototype inside the container:
+To run training or evaluation against local `data/` and `checkpoints/` volumes (use `--gpus all --shm-size=8g` on GPU hosts for PyTorch DataLoader workers):
 
 ```bash
+docker run --rm --gpus all --shm-size=8g \
+  -v "$(pwd)/data:/app/data:ro" \
+  -v "$(pwd)/checkpoints:/app/checkpoints" \
+  -v "$(pwd)/img:/app/img" \
+  fno-shallow-water train --cases ddb idb --epochs 400 --device cuda
+```
+
+To include the optional interactive visualization prototype (`[web]` extra):
+
+```bash
+docker build --build-arg INSTALL_EXTRAS="[web]" -t fno-shallow-water:web .
 docker run --rm -p 8000:8000 \
   -v "$(pwd)/src/website/models_store:/app/src/website/models_store:ro" \
-  fno-shallow-water serve --host 0.0.0.0 --port 8000
+  fno-shallow-water:web serve --host 0.0.0.0 --port 8000
 ```
 
 *(Optional)* If you wish to enable cloud experiment tracking with Weights & Biases:

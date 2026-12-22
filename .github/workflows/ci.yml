@@ -8,8 +8,35 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test-and-lint:
+  lint:
+    name: Lint & Format (Ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check formatting with Ruff
+        uses: astral-sh/ruff-action@v3
+        with:
+          version: "0.14.9"
+          args: format . --check
+
+      - name: Lint with Ruff
+        uses: astral-sh/ruff-action@v3
+        with:
+          version: "0.14.9"
+          args: check .
+
+  test:
+    name: Pytest Suite (Python 3.11)
     runs-on: ubuntu-latest
 
     strategy:
@@ -51,20 +78,35 @@ jobs:
 
       - name: Generate synthetic test fixtures
         shell: bash -l {0}
-        run: |
-          python tests/generate_test_data.py
-
-      - name: Check formatting with Ruff
-        shell: bash -l {0}
-        run: |
-          ruff format . --check
-
-      - name: Lint with Ruff
-        shell: bash -l {0}
-        run: |
-          ruff check .
+        run: python tests/generate_test_data.py
 
       - name: Run Pytest Test Suite
         shell: bash -l {0}
+        run: pytest tests/ -v
+
+  docker:
+    name: Docker Build & Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image (CPU)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: fno-shallow-water:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test container CLI, non-root user, config, and imports
         run: |
-          pytest tests/ -v
+          docker run --rm fno-shallow-water:ci --help
+          docker run --rm fno-shallow-water:ci train --help
+          docker run --rm fno-shallow-water:ci plot --help
+          docker run --rm --entrypoint id fno-shallow-water:ci | grep -q "appuser"
+          docker run --rm --entrypoint python fno-shallow-water:ci -c "import torch, neuralop, ML, config, simulation_data_processor, h5py, xarray; cfg = config.get_config(); print('OK:', torch.__version__, cfg.model.name)"

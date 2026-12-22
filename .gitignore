@@ -71,8 +71,9 @@ src/telemac/log/*
 # ===================================================================
 # LaTeX / Article Artifacts
 # ===================================================================
-# Ignore the entire directory for papers and thesis drafts
-/docs/
+# Ignore papers and thesis drafts, while whitelisting the public engineering memo
+/docs/*
+!/docs/engineering_memo.md
 
 # Ignore common LaTeX auxiliary files by extension
 *.aux
