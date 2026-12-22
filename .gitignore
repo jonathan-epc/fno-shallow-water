@@ -132,5 +132,6 @@ src/ML/runs/*
 src/ML/runs.old/*
 src/ML/metrics/
 
-# Lockfiles
+# Lockfiles & local scratch
 uv.lock
+/_local/

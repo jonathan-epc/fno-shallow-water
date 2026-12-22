@@ -29,7 +29,4 @@ src/website/models_store/
 **/*.zip
 **/*.log
 **/*.pdf
-email_draft_*.txt
-guidelines.txt
-comment_guidelines.md
-test_suite_review.md
+_local/
